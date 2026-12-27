@@ -1,0 +1,6 @@
+{
+  "name": "CodeAtlas",
+  "description": "Audit any GitHub repository and explore its architecture, execution flows, dependencies, and code through live static and AI analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
