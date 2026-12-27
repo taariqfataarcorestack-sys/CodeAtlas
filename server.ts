@@ -9,6 +9,7 @@ import { analyzeTextFiles, type StaticAnalysisResult } from './src/lib/staticAna
 import {
   answerRepoQuestion,
   buildFallbackLayers,
+  buildFallbackOnboardingSteps,
   runGeminiAudit,
 } from './src/lib/geminiAudit';
 import { SAMPLE_REPO_FILES, SAMPLE_REPO_META } from './src/lib/sampleRepo';
@@ -184,6 +185,7 @@ function buildStaticAuditPayload(
     orphanFiles: staticResult.orphanFiles,
     routes: staticResult.routes,
     layers: buildFallbackLayers(staticResult),
+    onboardingSteps: buildFallbackOnboardingSteps(staticResult),
     flows: staticResult.fallbackFlows,
     findings: staticResult.findings,
     suggestedQuestions: defaultQuestions,
@@ -308,6 +310,7 @@ app.post('/api/enrich-audit', async (req, res) => {
   const aiResult = await runGeminiAudit(parsed.data.repoName, staticResult);
 
   if (!aiResult.ok) {
+    console.warn(`[CodeAtlas] AI enrichment unavailable for ${parsed.data.repoName}:`, aiResult.error);
     return res.json({
       aiStatus: 'unavailable' as const,
       aiError: aiResult.error,

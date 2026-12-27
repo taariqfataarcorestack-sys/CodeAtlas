@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
   FileCode2,
   Info,
   Search,
@@ -16,12 +18,12 @@ interface AuditFindingsViewProps {
 
 const SEVERITY_META: Record<
   Severity,
-  { label: string; colorClass: string; Icon: typeof ShieldAlert }
+  { label: string; colorClass: string; iconBg: string; Icon: typeof ShieldAlert }
 > = {
-  critical: { label: 'Critical', colorClass: 'text-red-700', Icon: ShieldAlert },
-  high: { label: 'High', colorClass: 'text-amber-700', Icon: AlertTriangle },
-  medium: { label: 'Medium', colorClass: 'text-blue-700', Icon: AlertCircle },
-  low: { label: 'Low', colorClass: 'text-slate-600', Icon: Info },
+  critical: { label: 'Critical', colorClass: 'text-red-700', iconBg: 'bg-red-50 text-red-600', Icon: ShieldAlert },
+  high: { label: 'High', colorClass: 'text-amber-700', iconBg: 'bg-amber-50 text-amber-600', Icon: AlertTriangle },
+  medium: { label: 'Medium', colorClass: 'text-blue-700', iconBg: 'bg-blue-50 text-blue-600', Icon: AlertCircle },
+  low: { label: 'Low', colorClass: 'text-slate-600', iconBg: 'bg-slate-100 text-slate-600', Icon: Info },
 };
 
 const SEVERITY_FILTERS: Array<{ value: Severity | 'all'; label: string }> = [
@@ -82,7 +84,7 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setSeverity(item.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
                   isActive
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -104,7 +106,7 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search findings..."
+              placeholder="Search notes..."
               aria-label="Search audit findings"
               className="h-9 w-48 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
             />
@@ -138,11 +140,12 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
 
       {/* Findings List */}
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-          <p className="text-sm font-medium text-slate-800">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+          <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-slate-800">
             {audit.findings.length === 0
-              ? 'No issues were flagged in this analysis.'
-              : 'No findings match your current filters.'}
+              ? 'No issues were flagged in this repository.'
+              : 'No notes match your current filters.'}
           </p>
           {audit.findings.length > 0 && (
             <button
@@ -160,40 +163,47 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
           )}
         </div>
       ) : (
-        <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="space-y-3">
           {filtered.map((finding) => {
             const meta = SEVERITY_META[finding.severity];
             const Icon = meta.Icon;
             return (
-              <article key={finding.id} className="p-5">
+              <article
+                key={finding.id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                      <span className={`inline-flex items-center gap-1 font-semibold ${meta.colorClass}`}>
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                        {meta.label}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="capitalize text-slate-600">{finding.category}</span>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="text-slate-500">
-                        {finding.source === 'static' ? 'Static check' : 'AI review'}
-                      </span>
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${meta.iconBg}`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
                     </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        <span className={`font-semibold ${meta.colorClass}`}>{meta.label}</span>
+                        <span aria-hidden="true" className="text-slate-300">·</span>
+                        <span className="capitalize text-slate-600">{finding.category}</span>
+                        <span aria-hidden="true" className="text-slate-300">·</span>
+                        <span className="text-slate-500">
+                          {finding.source === 'static' ? 'Static check' : 'AI review'}
+                        </span>
+                      </div>
 
-                    <h3 className="mt-1.5 text-sm font-semibold text-slate-900">
-                      {finding.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                      {finding.description}
-                    </p>
+                      <h3 className="mt-1 text-sm font-semibold text-slate-900">
+                        {finding.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        {finding.description}
+                      </p>
+                    </div>
                   </div>
 
                   {finding.filePath && (
                     <button
                       type="button"
                       onClick={() => onOpenFile(finding.filePath!, finding.line)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -204,12 +214,12 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
                   )}
                 </div>
 
-                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-800 break-words">
+                <div className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-xs text-slate-800 break-words">
                   {finding.evidence}
                 </div>
 
-                <p className="mt-2.5 text-xs text-slate-700">
-                  <span className="font-semibold text-slate-900">Recommendation: </span>
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-700">
+                  <span className="font-semibold text-slate-900">Suggested fix: </span>
                   {finding.recommendation}
                 </p>
               </article>
@@ -222,9 +232,12 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
       {audit.circularCycles.length > 0 && (
         <section>
           <h3 className="text-base font-semibold text-slate-900">
-            Circular Dependency Chains ({audit.circularCycles.length})
+            Circular Import Loops ({audit.circularCycles.length})
           </h3>
-          <div className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <p className="mt-0.5 text-xs text-slate-500">
+            These files import each other in a loop, which can make refactoring and bundling harder.
+          </p>
+          <div className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {audit.circularCycles.map((cycle, idx) => (
               <div
                 key={`cycle-${idx}`}
@@ -233,7 +246,7 @@ export function AuditFindingsView({ audit, onOpenFile }: AuditFindingsViewProps)
                 {cycle.map((p, sIdx) => (
                   <span key={`${p}-${sIdx}`} className="inline-flex items-center gap-2">
                     {sIdx > 0 && (
-                      <span aria-hidden="true" className="text-red-500">→</span>
+                      <ArrowRight className="h-3 w-3 text-red-500" aria-hidden="true" />
                     )}
                     <button
                       type="button"

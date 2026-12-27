@@ -17,26 +17,36 @@ export interface GraphNodePosition {
   hasCycle: boolean;
 }
 
+export interface GraphColumnMeta {
+  index: number;
+  x: number;
+  width: number;
+  count: number;
+}
+
 export interface GraphLayoutResult {
   nodes: GraphNodePosition[];
   edges: DependencyEdge[];
+  columns: GraphColumnMeta[];
   width: number;
   height: number;
   layerCount: number;
 }
 
-const NODE_WIDTH = 196;
-const NODE_HEIGHT = 54;
-const COL_GAP = 86;
-const ROW_GAP = 22;
-const PADDING = 48;
+const NODE_WIDTH = 224;
+const NODE_HEIGHT = 64;
+const COL_GAP = 104;
+const ROW_GAP = 24;
+const PADDING_X = 56;
+const PADDING_TOP = 88;
+const PADDING_BOTTOM = 56;
 
 export function computeLayeredGraphLayout(
   files: AnalyzedFile[],
   edges: DependencyEdge[]
 ): GraphLayoutResult {
   if (files.length === 0) {
-    return { nodes: [], edges: [], width: 640, height: 320, layerCount: 0 };
+    return { nodes: [], edges: [], columns: [], width: 640, height: 320, layerCount: 0 };
   }
 
   const fileIds = new Set(files.map((f) => f.path));
@@ -112,8 +122,6 @@ export function computeLayeredGraphLayout(
 
   // Compact empty columns
   const nonEmptyLayers = Array.from(columns.keys()).sort((a, b) => a - b);
-  const compactIndex = new Map<number, number>();
-  nonEmptyLayers.forEach((l, i) => compactIndex.set(l, i));
 
   let maxRows = 0;
   const compactedCols: AnalyzedFile[][] = nonEmptyLayers.map((l) => {
@@ -126,14 +134,26 @@ export function computeLayeredGraphLayout(
   });
 
   const colHeight = maxRows * NODE_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP;
-  const width = PADDING * 2 + compactedCols.length * NODE_WIDTH + Math.max(0, compactedCols.length - 1) * COL_GAP;
-  const height = Math.max(360, PADDING * 2 + colHeight);
+  const width =
+    PADDING_X * 2 +
+    compactedCols.length * NODE_WIDTH +
+    Math.max(0, compactedCols.length - 1) * COL_GAP;
+  const height = Math.max(400, PADDING_TOP + colHeight + PADDING_BOTTOM);
 
   const positioned: GraphNodePosition[] = [];
+  const columnMeta: GraphColumnMeta[] = [];
+
   compactedCols.forEach((col, cIdx) => {
     const thisHeight = col.length * NODE_HEIGHT + Math.max(0, col.length - 1) * ROW_GAP;
-    const yStart = PADDING + Math.round((colHeight - thisHeight) / 2);
-    const x = PADDING + cIdx * (NODE_WIDTH + COL_GAP);
+    const yStart = PADDING_TOP + Math.round((colHeight - thisHeight) / 2);
+    const x = PADDING_X + cIdx * (NODE_WIDTH + COL_GAP);
+
+    columnMeta.push({
+      index: cIdx,
+      x,
+      width: NODE_WIDTH,
+      count: col.length,
+    });
 
     col.forEach((f, rIdx) => {
       const y = yStart + rIdx * (NODE_HEIGHT + ROW_GAP);
@@ -159,6 +179,7 @@ export function computeLayeredGraphLayout(
   return {
     nodes: positioned,
     edges: activeEdges,
+    columns: columnMeta,
     width,
     height,
     layerCount: compactedCols.length,
@@ -174,8 +195,8 @@ export function computeFitTransform(
   if (graphWidth <= 0 || graphHeight <= 0 || viewWidth <= 0 || viewHeight <= 0) {
     return { x: 0, y: 0, scale: 1 };
   }
-  const scaleX = (viewWidth - 40) / graphWidth;
-  const scaleY = (viewHeight - 40) / graphHeight;
+  const scaleX = (viewWidth - 48) / graphWidth;
+  const scaleY = (viewHeight - 48) / graphHeight;
   const scale = Math.max(0.28, Math.min(1.05, Math.min(scaleX, scaleY)));
   const x = Math.round((viewWidth - graphWidth * scale) / 2);
   const y = Math.round((viewHeight - graphHeight * scale) / 2);

@@ -97,6 +97,13 @@ export interface ArchitectureLayer {
   files: string[];
 }
 
+export interface OnboardingStep {
+  order: number;
+  title: string;
+  filePath: string;
+  whyRead: string;
+}
+
 export interface StaticAuditStats {
   totalFilesScanned: number;
   analyzedFiles: number;
@@ -133,6 +140,7 @@ export interface RepoAudit {
   orphanFiles: string[];
   routes: RouteEndpoint[];
   layers: ArchitectureLayer[];
+  onboardingSteps?: OnboardingStep[];
   flows: ExecutionFlow[];
   findings: AuditFinding[];
   suggestedQuestions: string[];

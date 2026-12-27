@@ -5,14 +5,16 @@
 
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
+  Compass,
   FileCode2,
-  LayoutDashboard,
+  GitBranch,
+  Menu,
   MessageSquare,
   Network,
   Plus,
   ShieldAlert,
   Workflow,
-  Menu,
   X,
 } from 'lucide-react';
 import { AuditLauncher } from './components/AuditLauncher';
@@ -31,13 +33,18 @@ import type { QAMessage, RepoAudit } from './types/audit';
 
 type WorkbenchTab = 'overview' | 'map' | 'flows' | 'findings' | 'explorer' | 'ask';
 
-const NAV_ITEMS: Array<{ id: WorkbenchTab; label: string; Icon: typeof LayoutDashboard }> = [
-  { id: 'overview', label: 'Overview', Icon: LayoutDashboard },
-  { id: 'map', label: 'Architecture Map', Icon: Network },
-  { id: 'flows', label: 'Execution Flows', Icon: Workflow },
-  { id: 'findings', label: 'Audit Findings', Icon: ShieldAlert },
-  { id: 'explorer', label: 'Code Explorer', Icon: FileCode2 },
-  { id: 'ask', label: 'Ask Codebase', Icon: MessageSquare },
+const NAV_ITEMS: Array<{
+  id: WorkbenchTab;
+  label: string;
+  hint: string;
+  Icon: typeof BookOpen;
+}> = [
+  { id: 'overview', label: 'Onboarding Guide', hint: 'Summary & where to start', Icon: BookOpen },
+  { id: 'map', label: 'Interactive Map', hint: 'Visual module connections', Icon: Network },
+  { id: 'flows', label: 'Data Flows', hint: 'Step-by-step execution', Icon: Workflow },
+  { id: 'findings', label: 'Code Audit', hint: 'Risks & improvements', Icon: ShieldAlert },
+  { id: 'explorer', label: 'Files & Code', hint: 'Browse source with context', Icon: FileCode2 },
+  { id: 'ask', label: 'Ask Repo', hint: 'Q&A tied to real files', Icon: MessageSquare },
 ];
 
 export default function App() {
@@ -84,6 +91,9 @@ export default function App() {
   }
 
   async function enrichAuditWithAi(audit: RepoAudit) {
+    const pendingAudit: RepoAudit = { ...audit, aiStatus: 'pending', aiError: undefined };
+    setActiveAudit((cur) => (cur?.id === audit.id ? pendingAudit : cur));
+
     try {
       const res = await fetch('/api/enrich-audit', {
         method: 'POST',
@@ -134,6 +144,7 @@ export default function App() {
         architectureStyle: data.architectureStyle || audit.architectureStyle,
         techStack: data.techStack?.length ? data.techStack : audit.techStack,
         layers: data.layers?.length ? data.layers : audit.layers,
+        onboardingSteps: data.onboardingSteps?.length ? data.onboardingSteps : audit.onboardingSteps,
         flows: data.flows?.length ? data.flows : audit.flows,
         suggestedQuestions: data.suggestedQuestions?.length ? data.suggestedQuestions : audit.suggestedQuestions,
         findings: mergedFindings,
@@ -168,7 +179,7 @@ export default function App() {
   async function runGithubAudit(url: string, branch?: string) {
     setIsLoading(true);
     setLaunchError(null);
-    setLoadingStage('Downloading repository archive from GitHub and parsing imports...');
+    setLoadingStage('Downloading repository archive and mapping file connections...');
     try {
       const res = await fetch('/api/analyze-github', {
         method: 'POST',
@@ -191,7 +202,7 @@ export default function App() {
   async function runZipAudit(file: File) {
     setIsLoading(true);
     setLaunchError(null);
-    setLoadingStage('Reading .zip archive and building dependency graph...');
+    setLoadingStage('Unpacking .zip archive and mapping imports...');
     try {
       const arrayBuf = await file.arrayBuffer();
       const bytes = new Uint8Array(arrayBuf);
@@ -223,7 +234,7 @@ export default function App() {
   async function runSampleAudit() {
     setIsLoading(true);
     setLaunchError(null);
-    setLoadingStage('Running static analyzer and architecture audit on sample project...');
+    setLoadingStage('Building interactive map for the sample project...');
     try {
       const res = await fetch('/api/analyze-sample', { method: 'POST' });
       const data = await res.json();
@@ -320,18 +331,19 @@ export default function App() {
   }
 
   const activeMessages = activeAudit ? messagesByAudit[activeAudit.id] ?? [] : [];
+  const activeNav = NAV_ITEMS.find((n) => n.id === activeTab);
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-8 border-b border-slate-200 bg-white px-5 md:px-6">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-6 border-b border-slate-200 bg-white/95 px-5 backdrop-blur-xs md:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {activeAudit && (
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
               aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 md:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 md:hidden cursor-pointer"
             >
               {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -339,14 +351,24 @@ export default function App() {
           <button
             type="button"
             onClick={handleNewAudit}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            CodeAtlas
+            <Compass className="h-5 w-5 text-blue-600" aria-hidden="true" />
+            <span>CodeAtlas</span>
           </button>
           {activeAudit && (
-            <span className="hidden truncate font-mono text-xs text-slate-500 sm:inline">
-              / {activeAudit.repoName}
-            </span>
+            <div className="hidden min-w-0 items-center gap-2 text-xs text-slate-400 sm:flex">
+              <span aria-hidden="true">/</span>
+              <span className="truncate font-mono font-medium text-slate-700">
+                {activeAudit.repoName}
+              </span>
+              {activeNav && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <span className="whitespace-nowrap text-slate-500">{activeNav.label}</span>
+                </>
+              )}
+            </div>
           )}
         </div>
 
@@ -355,10 +377,10 @@ export default function App() {
             <button
               type="button"
               onClick={handleNewAudit}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition-all hover:bg-slate-800 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>New Audit</span>
+              <span>Analyze Another Repo</span>
             </button>
           )}
         </div>
@@ -380,34 +402,58 @@ export default function App() {
       ) : (
         <div className="flex min-h-[calc(100vh-56px)]">
           {/* Desktop Sidebar */}
-          <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white p-3 md:flex md:flex-col">
-            <nav aria-label="Workspace views" className="space-y-0.5">
-              {NAV_ITEMS.map(({ id, label, Icon }) => {
+          <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-3.5 md:flex md:flex-col">
+            <div className="px-2.5 pb-2 text-[11px] font-medium text-slate-400">
+              Explore repository
+            </div>
+            <nav aria-label="Workspace views" className="space-y-1">
+              {NAV_ITEMS.map(({ id, label, hint, Icon }) => {
                 const isActive = activeTab === id;
                 const badge =
                   id === 'findings' && activeAudit.findings.length > 0
                     ? activeAudit.findings.length
-                    : undefined;
+                    : id === 'flows' && activeAudit.flows.length > 0
+                      ? activeAudit.flows.length
+                      : undefined;
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setActiveTab(id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`group flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-all cursor-pointer ${
                       isActive
                         ? 'bg-blue-50 text-blue-700'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                          isActive
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200/80 group-hover:text-slate-700'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold leading-tight">
+                          {label}
+                        </span>
+                        <span
+                          className={`block truncate text-[11px] leading-tight mt-0.5 ${
+                            isActive ? 'text-blue-600/80' : 'text-slate-400'
+                          }`}
+                        >
+                          {hint}
+                        </span>
+                      </span>
                     </span>
                     {badge !== undefined && (
                       <span
-                        className={`font-mono text-[11px] tabular-nums ${
-                          isActive ? 'text-blue-600' : 'text-slate-400'
+                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                          isActive ? 'font-semibold text-blue-600' : 'text-slate-400'
                         }`}
                       >
                         {badge}
@@ -418,22 +464,23 @@ export default function App() {
               })}
             </nav>
 
-            <div className="mt-auto border-t border-slate-100 px-3 pt-4 text-xs text-slate-500">
-              <div className="truncate font-mono text-[11px] font-medium text-slate-700">
-                {activeAudit.repoName}
+            <div className="mt-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-500">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-800">
+                <GitBranch className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="truncate">{activeAudit.repoName}</span>
               </div>
-              <div className="mt-1 tabular-nums">
-                {activeAudit.stats.analyzedFiles} {activeAudit.stats.analyzedFiles === 1 ? 'file' : 'files'} · {activeAudit.stats.totalLines.toLocaleString()}L
+              <div className="mt-1.5 tabular-nums text-[11px]">
+                {activeAudit.stats.analyzedFiles} files · {activeAudit.stats.totalLines.toLocaleString()} lines
               </div>
-              <div className="mt-0.5 tabular-nums">
-                {activeAudit.stats.totalEdges} {activeAudit.stats.totalEdges === 1 ? 'edge' : 'edges'} · {activeAudit.stats.circularCyclesCount} {activeAudit.stats.circularCyclesCount === 1 ? 'cycle' : 'cycles'}
+              <div className="mt-0.5 tabular-nums text-[11px]">
+                {activeAudit.stats.totalEdges} connections · {activeAudit.stats.circularCyclesCount} loops
               </div>
             </div>
           </aside>
 
           {/* Mobile Drawer Navigation */}
           {mobileNavOpen && (
-            <div className="fixed inset-x-0 top-14 z-20 border-b border-slate-200 bg-white p-3 shadow-lg md:hidden">
+            <div className="animate-fade-up fixed inset-x-0 top-14 z-20 border-b border-slate-200 bg-white p-3 shadow-lg md:hidden">
               <nav aria-label="Mobile workspace views" className="grid grid-cols-2 gap-1.5">
                 {NAV_ITEMS.map(({ id, label, Icon }) => {
                   const isActive = activeTab === id;
@@ -462,51 +509,54 @@ export default function App() {
 
           {/* Main Workspace Content */}
           <main className="min-w-0 flex-1 p-5 md:p-7">
-            {activeTab === 'overview' && (
-              <OverviewView
-                audit={activeAudit}
-                onOpenFile={handleOpenFile}
-                onNavigateTab={(tab) => setActiveTab(tab)}
-              />
-            )}
-            {activeTab === 'map' && (
-              <ArchitectureMapView
-                audit={activeAudit}
-                onOpenFile={(p) => handleOpenFile(p)}
-              />
-            )}
-            {activeTab === 'flows' && (
-              <ExecutionFlowsView
-                audit={activeAudit}
-                onOpenFile={(p) => handleOpenFile(p)}
-              />
-            )}
-            {activeTab === 'findings' && (
-              <AuditFindingsView
-                audit={activeAudit}
-                onOpenFile={handleOpenFile}
-              />
-            )}
-            {activeTab === 'explorer' && (
-              <CodeExplorerView
-                audit={activeAudit}
-                selectedPath={selectedFilePath}
-                highlightLine={highlightLine}
-                onSelectFile={(p, line) => {
-                  setSelectedFilePath(p);
-                  setHighlightLine(line);
-                }}
-              />
-            )}
-            {activeTab === 'ask' && (
-              <AskCodebaseView
-                audit={activeAudit}
-                messages={activeMessages}
-                onSendMessage={handleAsk}
-                isLoading={askLoading}
-                onOpenFile={(p) => handleOpenFile(p)}
-              />
-            )}
+            <div key={`${activeAudit.id}-${activeTab}`} className="animate-fade-up">
+              {activeTab === 'overview' && (
+                <OverviewView
+                  audit={activeAudit}
+                  onOpenFile={handleOpenFile}
+                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onRetryAi={() => void enrichAuditWithAi(activeAudit)}
+                />
+              )}
+              {activeTab === 'map' && (
+                <ArchitectureMapView
+                  audit={activeAudit}
+                  onOpenFile={(p) => handleOpenFile(p)}
+                />
+              )}
+              {activeTab === 'flows' && (
+                <ExecutionFlowsView
+                  audit={activeAudit}
+                  onOpenFile={(p) => handleOpenFile(p)}
+                />
+              )}
+              {activeTab === 'findings' && (
+                <AuditFindingsView
+                  audit={activeAudit}
+                  onOpenFile={handleOpenFile}
+                />
+              )}
+              {activeTab === 'explorer' && (
+                <CodeExplorerView
+                  audit={activeAudit}
+                  selectedPath={selectedFilePath}
+                  highlightLine={highlightLine}
+                  onSelectFile={(p, line) => {
+                    setSelectedFilePath(p);
+                    setHighlightLine(line);
+                  }}
+                />
+              )}
+              {activeTab === 'ask' && (
+                <AskCodebaseView
+                  audit={activeAudit}
+                  messages={activeMessages}
+                  onSendMessage={handleAsk}
+                  isLoading={askLoading}
+                  onOpenFile={(p) => handleOpenFile(p)}
+                />
+              )}
+            </div>
           </main>
         </div>
       )}
